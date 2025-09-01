@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tela de Votação - Vereadores</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #121212;
+            color: #f0f0f0;
+            padding: 20px;
+            text-align: center;
+        }
+        h2 { margin-bottom: 10px; }
+        label, select, input {
+            display: block;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+        select, input {
+            padding: 8px;
+            width: 90%;
+            max-width: 250px;
+            border-radius: 5px;
+            border: none;
+            background: #333;
+            color: white;
+            margin: 5px auto;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px 5px 5px 0;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        .btn-verde { background-color: green; color: white; }
+        .btn-vermelho { background-color: red; color: white; }
+        .btn-amarelo { background-color: goldenrod; color: white; }
+        .btn-recarregar { background-color: #444; color: white; margin-top: 20px; }
+        .btn-login { background-color: blue; color: white; }
+        .btn-sair { background-color: #6c757d; color: white; }
+        .voto-botoes button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        #votoBotoes {
+            margin-top: 20px;
+        }
+        #messageBox {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            display: none;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Login do Vereador para Votar</h2>
+
+<label for="vereadorSelect">Selecione seu nome:</label>
+<select id="vereadorSelect">
+    <option value="">-- Selecione --</option>
+</select>
+
+<label for="senhaInput">Digite sua senha:</label>
+<input type="password" id="senhaInput" placeholder="Senha" />
+
+<button class="btn-login" onclick="fazerLogin()">Entrar</button>
+
+<hr style="margin: 30px 0; border-color: #555" />
+
+<div id="votacaoArea" style="display:none;">
+    <h2 id="nomeVereador"></h2>
+    <h3 id="projeto">Aguardando início da votação...</h3>
+
+    <div id="votoBotoes">
+        <button class="btn-verde" onclick="votar('Sim')" disabled>SIM</button>
+        <button class="btn-vermelho" onclick="votar('Não')" disabled>NÃO</button>
+        <button class="btn-amarelo" onclick="votar('Abstenção')" disabled>ABSTENÇÃO</button>
+    </div>
+
+    <br />
+    <button class="btn-sair" onclick="fazerLogout()">Sair</button>
+</div>
+
+<div id="messageBox"></div>
+
+<script>
+    const API_URL = 'http://192.168.2.72:80/painelcolorido/server.php';
+
+    const vereadores = [
+        { nome: 'CHICO DILHA', senha: '1234' },
+        { nome: 'JOÃO GOMES', senha: '2345' },
+        { nome: 'COQUINHO DOS POÇOS', senha: '3456' },
+        { nome: 'DIANA LACERDA', senha: '4567' },
+        { nome: 'TAKEO MARTINS', senha: '5678' },
+        { nome: 'ANTONIO FIRMEZA', senha: '6789' },
+        { nome: 'JOÃO PAULO', senha: '7890' },
+        { nome: 'ELIANA OLIVEIRA', senha: '8901' },
+        { nome: 'GENILSON MENDES', senha: '9012' },
+        { nome: 'REGIS MARTINS', senha: '0123' },
+        { nome: 'SAMARA PAIVA', senha: '4321' }
+    ];
+
+    let vereadorLogadoIndex = null;
+    let votacaoAtiva = false;
+
+    // Função para mostrar a caixa de mensagem
+    function showMessage(message) {
+        const messageBox = document.getElementById('messageBox');
+        messageBox.innerHTML = `<p>${message}</p><button onclick="hideMessage()">OK</button>`;
+        messageBox.style.display = 'block';
+    }
+
+    // Função para esconder a caixa de mensagem
+    function hideMessage() {
+        document.getElementById('messageBox').style.display = 'none';
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const selectVereador = document.getElementById('vereadorSelect');
+        vereadores.forEach((vereador, index) => {
+            const option = document.createElement('option');
+            option.value = index;
+            option.textContent = vereador.nome;
+            selectVereador.appendChild(option);
+        });
+    });
+
+    function fazerLogin() {
+        const idx = document.getElementById('vereadorSelect').value;
+        const senha = document.getElementById('senhaInput').value.trim();
+
+        if (idx === '') {
+            showMessage('Selecione seu nome.');
+            return;
+        }
+        if (!senha) {
+            showMessage('Digite sua senha.');
+            return;
+        }
+
+        const vereadorIndex = parseInt(idx);
+        if (vereadores[vereadorIndex].senha === senha) {
+            vereadorLogadoIndex = vereadorIndex;
+            document.getElementById('votacaoArea').style.display = 'block';
+            document.getElementById('nomeVereador').innerText = vereadores[vereadorLogadoIndex].nome;
+
+            // Esconde o formulário de login
+            document.querySelectorAll('label, select, input, .btn-login, hr').forEach(el => el.style.display = 'none');
+            
+            atualizarStatusVotacao(); // Atualiza o status imediatamente
+        } else {
+            showMessage('Senha incorreta. Tente novamente.');
+        }
+    }
+
+    function fazerLogout() {
+        vereadorLogadoIndex = null;
+        document.getElementById('votacaoArea').style.display = 'none';
+        document.getElementById('nomeVereador').innerText = '';
+        
+        // Mostra o formulário de login
+        document.querySelectorAll('label, select, input, .btn-login, hr').forEach(el => el.style.display = 'block');
+        document.getElementById('senhaInput').value = '';
+    }
+
+    function habilitarBotoesVoto(habilitar) {
+        document.querySelectorAll('#votoBotoes button').forEach(b => {
+            b.disabled = !habilitar;
+        });
+    }
+
+    async function atualizarStatusVotacao() {
+        try {
+            const response = await fetch(`${API_URL}/status`);
+            if (!response.ok) throw new Error('Erro ao buscar status da votação.');
+            const data = await response.json();
+            
+            votacaoAtiva = data.votingActive;
+            document.getElementById('projeto').innerText = data.currentProject || 'Aguardando início da votação...';
+
+            if (vereadorLogadoIndex !== null && votacaoAtiva) {
+                // Checa se o vereador já votou
+                const votoDoVereador = data.votes[vereadorLogadoIndex];
+                if (votoDoVereador !== null) {
+                    showMessage(`Você já votou "${votoDoVereador}".`);
+                    habilitarBotoesVoto(false);
+                } else {
+                    habilitarBotoesVoto(true);
+                }
+            } else {
+                habilitarBotoesVoto(false);
+            }
+        } catch (error) {
+            console.error('Erro de conexão:', error);
+            showMessage('Erro de conexão com o servidor. A votação não está ativa.');
+            votacaoAtiva = false;
+            habilitarBotoesVoto(false);
+        }
+    }
+
+    async function votar(escolha) {
+        if (vereadorLogadoIndex === null || !votacaoAtiva) {
+            showMessage('Não é possível votar no momento.');
+            return;
+        }
+        
+        habilitarBotoesVoto(false);
+
+        try {
+            const response = await fetch(`${API_URL}/vote`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    vereadorIndex: vereadorLogadoIndex,
+                    voto: escolha
+                })
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                showMessage(`Voto "${escolha}" registrado com sucesso!`);
+                document.getElementById('projeto').innerText = "Obrigado por votar. Aguarde o resultado.";
+            } else {
+                showMessage(`Erro: ${data.message || 'Falha ao registrar o voto.'}`);
+            }
+        } catch (error) {
+            console.error('Erro ao votar:', error);
+            showMessage('Erro de conexão. Verifique se o servidor está online.');
+        } finally {
+            // Atualiza o status para garantir que os botões fiquem desabilitados
+            atualizarStatusVotacao();
+        }
+    }
+
+    // Atualiza o status da votação a cada 2 segundos
+    setInterval(atualizarStatusVotacao, 2000);
+</script>
+
+</body>
+</html>

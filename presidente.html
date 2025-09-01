@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Painel do Presidente - Controle da Votação</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #121212;
+            color: #f0f0f0;
+            padding: 20px;
+            text-align: center;
+        }
+        button, input {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            width: 90%;
+            max-width: 400px;
+        }
+        .btn-iniciar { background-color: #007bff; color: white; }
+        .btn-iniciar:hover { background-color: #0056b3; }
+        .btn-encerrar { background-color: #28a745; color: white; }
+        .btn-encerrar:hover { background-color: #1e7e34; }
+        .btn-revelar { background-color: #ffc107; color: black; }
+        .btn-revelar:hover { background-color: #d39e00; }
+        .btn-zerar { background-color: #dc3545; color: white; }
+        .btn-zerar:hover { background-color: #c82333; }
+        label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        input {
+            margin-bottom: 15px;
+        }
+        #messageBox {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            display: none;
+            z-index: 1000;
+        }
+        .message-box-confirm-buttons {
+            margin-top: 10px;
+        }
+        .message-box-confirm-buttons button {
+            width: auto;
+            padding: 8px 15px;
+            margin: 0 5px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Painel do Presidente</h2>
+
+<label for="nomeProjeto">Nome do Projeto:</label>
+<input type="text" id="nomeProjeto" placeholder="Digite o nome do projeto" />
+
+<br />
+<button class="btn-iniciar" onclick="iniciarVotacao()">Iniciar Votação</button>
+<button class="btn-encerrar" onclick="encerrarVotacao()">Encerrar Votação</button>
+<button class="btn-revelar" onclick="revelarVotos()">Revelar Votos</button>
+<button class="btn-zerar" onclick="zerarVotacao()">Zerar Votação</button>
+
+<div id="messageBox"></div>
+
+<script>
+    // URL base do seu servidor
+    const API_URL = 'http://192.168.2.72:80/painelcolorido/server.php';
+
+    // Função para mostrar a caixa de mensagem
+    function showMessage(message, type = 'alert', onConfirm = null) {
+        const messageBox = document.getElementById('messageBox');
+        messageBox.innerHTML = '';
+        const p = document.createElement('p');
+        p.textContent = message;
+        messageBox.appendChild(p);
+
+        if (type === 'confirm') {
+            const buttonsDiv = document.createElement('div');
+            buttonsDiv.className = 'message-box-confirm-buttons';
+            const yesBtn = document.createElement('button');
+            yesBtn.textContent = 'Sim';
+            yesBtn.onclick = () => { onConfirm(true); hideMessage(); };
+            const noBtn = document.createElement('button');
+            noBtn.textContent = 'Não';
+            noBtn.onclick = () => { onConfirm(false); hideMessage(); };
+            buttonsDiv.appendChild(yesBtn);
+            buttonsDiv.appendChild(noBtn);
+            messageBox.appendChild(buttonsDiv);
+        } else {
+            const okBtn = document.createElement('button');
+            okBtn.textContent = 'OK';
+            okBtn.onclick = hideMessage;
+            messageBox.appendChild(okBtn);
+        }
+        messageBox.style.display = 'block';
+    }
+
+    // Função para esconder a caixa de mensagem
+    function hideMessage() {
+        document.getElementById('messageBox').style.display = 'none';
+    }
+
+    async function iniciarVotacao() {
+        const nomeProjeto = document.getElementById('nomeProjeto').value.trim();
+        if (!nomeProjeto) {
+            showMessage('Digite o nome do projeto.');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/start_voting`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ projectName: nomeProjeto })
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                showMessage(`Votação iniciada para o projeto: ${nomeProjeto}`);
+            } else {
+                showMessage(`Falha: ${data.message || 'Verifique a conexão com o servidor.'}`);
+            }
+        } catch (error) {
+            console.error('Erro de rede:', error);
+            showMessage('Erro de conexão. Verifique se o servidor está online.');
+        }
+    }
+
+    async function encerrarVotacao() {
+        try {
+            const response = await fetch(`${API_URL}/end_voting`, {
+                method: 'POST'
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                showMessage('Votação encerrada, mas votos ainda não revelados.');
+            } else {
+                showMessage(`Falha: ${data.message || 'Verifique a conexão com o servidor.'}`);
+            }
+        } catch (error) {
+            console.error('Erro de rede:', error);
+            showMessage('Erro de conexão. Verifique se o servidor está online.');
+        }
+    }
+
+    async function revelarVotos() {
+        try {
+            const response = await fetch(`${API_URL}/reveal_votes`, {
+                method: 'POST'
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                showMessage('Votos revelados!');
+            } else {
+                showMessage(`Falha: ${data.message || 'Verifique a conexão com o servidor.'}`);
+            }
+        } catch (error) {
+            console.error('Erro de rede:', error);
+            showMessage('Erro de conexão. Verifique se o servidor está online.');
+        }
+    }
+
+    async function zerarVotacao() {
+        showMessage('Tem certeza que deseja zerar toda a votação? Esta ação é irreversível.', 'confirm', async (isConfirmed) => {
+            if (isConfirmed) {
+                try {
+                    const response = await fetch(`${API_URL}/reset_voting`, {
+                        method: 'POST'
+                    });
+
+                    const data = await response.json();
+                    if (response.ok) {
+                        showMessage('Votação zerada. A página será recarregada.');
+                        location.reload();
+                    } else {
+                        showMessage(`Falha: ${data.message || 'Verifique a conexão com o servidor.'}`);
+                    }
+                } catch (error) {
+                    console.error('Erro de rede:', error);
+                    showMessage('Erro de conexão. Verifique se o servidor está online.');
+                }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "Painel de Votação",
+  "short_name": "Painel",
+  "start_url": "/painelcolorido/tela.html",
+  "display": "standalone",
+  "background_color": "#121212",
+  "theme_color": "#121212"
+}

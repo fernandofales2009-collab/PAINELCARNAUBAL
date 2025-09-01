@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tela de Visualização - Votação</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: white;
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        ul {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 10px;
+            list-style: none;
+            padding: 0;
+            max-width: 800px;
+            margin: auto;
+        }
+        li {
+            background-color: #1e1e1e;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .sim, .nao, .abstencao, .votou, .nao-votou {
+            display: inline-block;
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            text-align: center;
+            line-height: 28px;
+            font-weight: bold;
+        }
+        .sim { background-color: #00ff00; color: #000; }
+        .nao { background-color: #ff3333; color: #fff; }
+        .abstencao { background-color: #ffcc00; color: #000; }
+        .votou { background-color: #00aaff; color: #fff; }
+        .nao-votou { background-color: #777; color: #fff; }
+        button {
+            display: block;
+            margin: 20px auto 0;
+            padding: 10px 20px;
+            background-color: #00aaff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0088cc;
+        }
+        #mensagemErro {
+            color: red;
+            text-align: center;
+            margin-top: 10px;
+        }
+        #resultadoFinal {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #444;
+        }
+        #resultadoFinal p {
+            margin: 5px 0;
+            font-size: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Status da Votação</h1>
+<h2 id="nomeProjeto">Projeto: ...</h2>
+<ul id="listaVereadores"></ul>
+<button onclick="salvarTxt()">Salvar votos em .txt</button>
+<div id="mensagemErro"></div>
+<div id="resultadoFinal"></div>
+
+<script>
+    const API_URL = 'http://192.168.2.72:80/painelcolorido/server.php';
+
+    const vereadores = [
+        'CHICO DILHA', 'JOÃO GOMES', 'COQUINHO DOS POÇOS', 'DIANA LACERDA', 'TAKEO MARTINS',
+        'ANTONIO FIRMEZA', 'JOÃO PAULO', 'ELIANA OLIVEIRA', 'GENILSON MENDES',
+        'REGIS MARTINS', 'SAMARA PAIVA'
+    ];
+
+    function montarLista(state) {
+        const ul = document.getElementById("listaVereadores");
+        ul.innerHTML = '';
+        const resultadoFinalDiv = document.getElementById("resultadoFinal");
+        resultadoFinalDiv.innerHTML = '';
+
+        document.getElementById("nomeProjeto").innerText = `Projeto: ${state.currentProject || 'Nenhum projeto iniciado'}`;
+
+        let totalSim = 0;
+        let totalNao = 0;
+        let totalAbstencao = 0;
+
+        vereadores.forEach((nome, index) => {
+            const li = document.createElement("li");
+            const voto = state.votes[index];
+            let statusClass;
+            let sigla;
+
+            if (state.revelado) {
+                if (voto === 'Sim') {
+                    statusClass = 'sim';
+                    sigla = 'S';
+                    totalSim++;
+                } else if (voto === 'Não') {
+                    statusClass = 'nao';
+                    sigla = 'N';
+                    totalNao++;
+                } else if (voto === 'Abstenção') {
+                    statusClass = 'abstencao';
+                    sigla = 'A';
+                    totalAbstencao++;
+                } else {
+                    statusClass = 'nao-votou';
+                    sigla = 'X';
+                }
+            } else {
+                if (voto) {
+                    statusClass = 'votou';
+                    sigla = '✅';
+                } else {
+                    statusClass = 'nao-votou';
+                    sigla = 'X';
+                }
+            }
+
+            li.innerHTML = `
+                <span>${nome}</span>
+                <span class="${statusClass}">${sigla}</span>
+            `;
+            ul.appendChild(li);
+        });
+
+        if (state.revelado) {
+            resultadoFinalDiv.innerHTML = `
+                <h3>Resultado Final:</h3>
+                <p>Votos SIM: <span class="sim">${totalSim}</span></p>
+                <p>Votos NÃO: <span class="nao">${totalNao}</span></p>
+                <p>Votos ABSTENÇÃO: <span class="abstencao">${totalAbstencao}</span></p>
+            `;
+        }
+    }
+
+    async function atualizarVotos() {
+        try {
+            const response = await fetch(`${API_URL}/status`);
+            if (!response.ok) throw new Error('Erro ao buscar dados.');
+            const state = await response.json();
+            montarLista(state);
+            document.getElementById('mensagemErro').innerText = "";
+        } catch (e) {
+            document.getElementById('mensagemErro').innerText = "Erro de conexão com o servidor.";
+            console.error("Erro ao buscar dados de votação:", e);
+        }
+    }
+
+    async function salvarTxt() {
+        try {
+            const response = await fetch(`${API_URL}/status`);
+            if (!response.ok) throw new Error('Erro ao buscar dados para salvar.');
+            const state = await response.json();
+
+            let texto = `Resultado da Votação - Projeto: ${state.currentProject || 'Nenhum'}\n\n`;
+
+            if (state.revelado) {
+                vereadores.forEach((nome, index) => {
+                    const voto = state.votes[index] || 'Não votou';
+                    texto += `${nome}: ${voto}\n`;
+                });
+            
+                let totalSim = state.votes.filter(v => v === 'Sim').length;
+                let totalNao = state.votes.filter(v => v === 'Não').length;
+                let totalAbstencao = state.votes.filter(v => v === 'Abstenção').length;
+            
+                texto += `\n--- Contagem Final ---\n`;
+                texto += `Votos SIM: ${totalSim}\n`;
+                texto += `Votos NÃO: ${totalNao}\n`;
+                texto += `Votos ABSTENÇÃO: ${totalAbstencao}\n`;
+            } else {
+                texto += "Os votos ainda não foram revelados pelo presidente.";
+            }
+        
+            const elemento = document.createElement('a');
+            elemento.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(texto));
+            elemento.setAttribute('download', 'resultado_votacao.txt');
+            elemento.style.display = 'none';
+            document.body.appendChild(elemento);
+            elemento.click();
+            document.body.removeChild(elemento);
+
+        } catch (e) {
+            alert("Erro ao salvar o arquivo. Verifique a conexão com o servidor.");
+            console.error("Erro ao salvar arquivo TXT:", e);
+        }
+    }
+
+    setInterval(atualizarVotos, 2000);
+
+    window.onload = atualizarVotos;
+</script>
+
+</body>
+</html>
